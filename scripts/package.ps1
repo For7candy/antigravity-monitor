@@ -54,7 +54,7 @@ try {
 
     $ScriptsDest = Join-Path $StagingDir "scripts"
     New-Item -ItemType Directory -Force -Path $ScriptsDest | Out-Null
-    Copy-Item -Force (Join-Path $ProjectRoot "scripts\*.ps1") $ScriptsDest
+    Copy-Item -Force (Join-Path $ProjectRoot "scripts\*") $ScriptsDest
 
     if (Test-Path $ZipPath) {
         Remove-Item -Force $ZipPath

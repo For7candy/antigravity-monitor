@@ -70,7 +70,9 @@ antigravity-monitor/
 ├── assets/
 │   └── logo.svg                       # 插件图标
 ├── scripts/
-│   ├── deploy_to_plugin.ps1           # 同步部署到本机 Antigravity 插件目录
+│   ├── deploy_to_plugin.ps1           # 本地开发时同步改动到插件目录
+│   ├── install.ps1                    # Windows 一键在线安装/更新脚本（无需 clone）
+│   ├── install.sh                     # macOS / Linux 一键在线安装脚本（无需 clone）
 │   ├── package.ps1                    # 清理缓存并打包发布 ZIP 到 dist/
 │   └── start_badge.ps1                # PowerShell 静默启动悬浮胶囊
 ├── server/
@@ -89,44 +91,53 @@ antigravity-monitor/
 
 ---
 
-## 快速安装与使用
+## 快速安装（傻瓜式一键安装，无需 git clone）
 
-### 环境要求
-- **Python 3.9+**（Windows 需确保 `python` 与 `pythonw` 在 `PATH` 中可用，且包含标准库 `tkinter`）。
-- 无需 `pip install` 或 `npm install`。
+### 前置要求
+- **Python 3.9+**（Windows 需确保 `python` / `pythonw` 在 `PATH` 中可用且包含标准库 `tkinter`）。
+- 无需 `pip install` 或 `npm install`，也无需提前安装 Git。
 
 ### Windows 一键安装 / 更新（推荐）
 
-在仓库根目录执行：
+打开 PowerShell，直接复制执行这一行命令即可完成下载、安装并自动拉起悬浮胶囊：
 
+```powershell
+irm https://raw.githubusercontent.com/For7candy/antigravity-monitor/main/scripts/install.ps1 | iex
+```
+
+安装完成后即可直接使用：
+1. **悬浮胶囊**：若 Antigravity 已在运行会自动拉起；之后随 Antigravity Sidecar 自启动（也可双击 `%USERPROFILE%\.gemini\config\plugins\antigravity-quota-monitor\launch_quota_badge.vbs` 手动启动）。
+2. **右侧辅助面板**：打开 Antigravity 右上角辅助栏 → 点击 **`+`** → 选择 **额度与上下文**。
+3. **全局统计面板**：在左侧插件栏点击 **用量与额度**。
+
+### macOS / Linux 一键安装（MCP 监控面板）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/For7candy/antigravity-monitor/main/scripts/install.sh | bash
+```
+
+> 脚本会自动拉取文件到 `~/.gemini/config/plugins/antigravity-quota-monitor/`，并在系统仅提供 `python3` 时自动替换配置命令。悬浮胶囊的 Win32 窗口联动功能仅面向 Windows 桌面端。
+
+---
+
+## 本地开发、调试与打包
+
+如果你已 `git clone` 本仓库用于本地修改或调试：
+
+### 1. 将本地修改同步到插件目录
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy_to_plugin.ps1
 ```
 
-脚本会将插件同步至 `%USERPROFILE%\.gemini\config\plugins\antigravity-quota-monitor\`：
-1. **悬浮胶囊**：重启 Antigravity 后由 Sidecar 自动拉起；也可直接双击 [`launch_quota_badge.vbs`](./launch_quota_badge.vbs) 或运行 `.\scripts\start_badge.ps1` 手动拉起。
-2. **右侧辅助面板**：打开 Antigravity 右上角辅助栏 → 点击 **`+`** → 选择 **额度与上下文**。
-3. **全局统计面板**：在左侧插件栏点击 **用量与额度**。
+> 修改悬浮微件后，右键左下角胶囊选择「退出微件」，再运行 `.\scripts\start_badge.ps1` 或双击 [`launch_quota_badge.vbs`](./launch_quota_badge.vbs) 重启即可生效。
 
-> **修改悬浮微件后的重启方式**：右键左下角胶囊选择「退出微件」，再运行 `.\scripts\start_badge.ps1` 或双击 `launch_quota_badge.vbs`。
-
-### 手动安装（macOS / Linux / Windows 通用）
-
-将 `plugin.json`、`mcp_config.json`、`hooks.json`、`assets/`、`server/`、`ui/` 复制到 `~/.gemini/config/plugins/antigravity-quota-monitor/`（Windows 如需悬浮胶囊，额外复制 `sidecars/`、`launch_quota_badge.vbs`、`scripts/`）。
-
-> 若 macOS / Linux 仅提供 `python3`，请将 `mcp_config.json` 与 `hooks.json` 中的 `python` 改为 `python3`。悬浮胶囊的 Win32 窗口联动与互斥锁功能仅面向 Windows 桌面环境。
-
----
-
-## 本地调试与打包
-
-### 1. 浏览器本地预览 MCP 面板
+### 2. 浏览器本地预览 MCP 面板
 ```bash
 python server/mcp_server.py --preview 8765
 ```
 打开浏览器访问 `http://127.0.0.1:8765` 即可使用本机真实数据调试面板 UI。
 
-### 2. 单独运行悬浮胶囊
+### 3. 单独运行悬浮胶囊
 ```bash
 python server/floating_badge.py --follow-antigravity
 ```
@@ -135,7 +146,7 @@ python server/floating_badge.py --follow-antigravity
 - `--refresh-sec <seconds>`：自动刷新间隔秒数（默认 `30`，最小 `10`）
 - `--follow-antigravity`：主程序退出时自动退出微件
 
-### 3. 一键打包发布压缩包
+### 4. 一键打包发布压缩包
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\package.ps1
 ```
