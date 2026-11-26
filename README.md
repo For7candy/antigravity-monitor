@@ -91,7 +91,7 @@ antigravity-monitor/
 
 ---
 
-## 快速安装（傻瓜式一键安装，无需 git clone）
+## 快速安装
 
 ### 前置要求
 - **Python 3.9+**（Windows 需确保 `python` / `pythonw` 在 `PATH` 中可用且包含标准库 `tkinter`）。
