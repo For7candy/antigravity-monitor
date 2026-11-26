@@ -35,14 +35,14 @@
 
 - **折叠胶囊态（`82×44` dp，DPI 感知）**：
   - 自动读取显示器可用工作区（`MonitorFromPoint` / `SystemParametersInfoW`），默认停靠在左下角任务栏与设置图标上方，避免遮挡常用入口。
-  - 实时显示 **Gemini 5h 圆形进度环**（绿 `>50%` / 黄 `20%~50%` / 红 `<20%`）、百分比数值，以及底部细条指示当前会话上下文占用率。
+  - 实时显示 **Gemini（左绿环 `G`）与 Claude & GPT（右蓝环 `C`）双分半环进度**（上半弧为 5h 额度、下半弧为周额度），以及底部细条指示当前会话上下文占用率。
 - **点击展开详情浮窗（`352×372` dp）**：
   - 左键单击胶囊向上展开详细卡片，查看 **Gemini Models（5h / 周）**、**Claude & GPT（5h / 周）**、重置倒计时，以及 **当前会话上下文占用 / 缓存命中率 / 本轮净增**。
   - 内置「刷新」（跳过缓存强制同步本机额度）、「归位」（复位至默认停靠位）、「退出」操作。
 - **桌面交互与生命周期联动**：
-  - 支持左键拖拽移动、双击快速刷新、右键菜单（刷新 / 展开收起 / 归位左下角 / 切换置顶 / 退出）。
+  - 支持左键拖拽移动、双击快速刷新、右键菜单（刷新 / 展开收起 / 归位左下角 / 切换窗口时自动隐藏 / 切换总在最前 / 退出）。
   - 内置 Windows 命名互斥锁（`Local\AntigravityQuotaFloatingBadgeMutex`）防止重复多开。
-  - 支持 `--follow-antigravity` 模式：随 `Antigravity.exe` 最小化/恢复自动联动隐藏或显示，并在主程序退出后自动关闭。
+  - 支持 `--follow-antigravity` 模式：当 Antigravity 最小化或切换焦点至其他窗口时自动隐藏（可通过右键菜单关闭），切回 Antigravity 时自动恢复，并在主程序退出后自动关闭。
 - **Sidecar 自动拉起 + 一键静默启动**：
   - 已在 [`sidecars/floating-badge/sidecar.json`](./sidecars/floating-badge/sidecar.json) 注册 Sidecar，Antigravity 启动时会自动发现并拉起。
   - 也可随时双击根目录 [`launch_quota_badge.vbs`](./launch_quota_badge.vbs) 或运行 [`scripts/start_badge.ps1`](./scripts/start_badge.ps1) 无窗口静默启动。

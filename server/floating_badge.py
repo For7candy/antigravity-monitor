@@ -17,6 +17,7 @@ import ctypes
 import ctypes.wintypes
 import datetime as dt
 import math
+import os
 import queue
 import subprocess
 import sys
@@ -185,6 +186,46 @@ def _is_window_cloaked_win32(hwnd: int) -> bool:
         return False
 
 
+def _is_antigravity_pid(pid: int, pid_cache: Dict[int, bool]) -> bool:
+    """判断指定 PID 是否属于 Antigravity.exe，并缓存结果。"""
+    if pid <= 0:
+        return False
+    is_ag = pid_cache.get(pid)
+    if is_ag is None:
+        if len(pid_cache) > 512:
+            pid_cache.clear()
+        is_ag = _get_process_basename_win32(pid) == "antigravity.exe"
+        pid_cache[pid] = is_ag
+    return is_ag
+
+
+def is_antigravity_or_self_foreground(pid_cache: Dict[int, bool]) -> Optional[bool]:
+    """检查当前前台焦点窗口是否属于 Antigravity 或本微件；瞬态无焦点窗口时返回 None。"""
+    if sys.platform != "win32":
+        return True
+    user32 = ctypes.windll.user32
+    fg_hwnd = user32.GetForegroundWindow()
+    if not fg_hwnd:
+        return None
+
+    self_pid = os.getpid()
+    hwnds_to_check = [fg_hwnd]
+    try:
+        root_owner = user32.GetAncestor(fg_hwnd, 3)  # GA_ROOTOWNER
+        if root_owner and root_owner != fg_hwnd:
+            hwnds_to_check.append(root_owner)
+    except Exception:
+        pass
+
+    for hwnd in hwnds_to_check:
+        pid = ctypes.wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        pid_val = int(pid.value)
+        if pid_val == self_pid or _is_antigravity_pid(pid_val, pid_cache):
+            return True
+    return False
+
+
 def get_antigravity_window_state(pid_cache: Dict[int, bool]) -> Tuple[bool, bool]:
     """检查 Antigravity 主窗口是否存在及是否有未最小化窗口，返回 (found_any, any_visible)。"""
     if sys.platform != "win32":
@@ -193,8 +234,6 @@ def get_antigravity_window_state(pid_cache: Dict[int, bool]) -> Tuple[bool, bool
     user32 = ctypes.windll.user32
     found_any = False
     any_visible = False
-    if len(pid_cache) > 512:
-        pid_cache.clear()
 
     enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
 
@@ -211,15 +250,7 @@ def get_antigravity_window_state(pid_cache: Dict[int, bool]) -> Tuple[bool, bool
 
         pid = ctypes.wintypes.DWORD(0)
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        pid_val = int(pid.value)
-        if pid_val <= 0:
-            return True
-
-        is_ag = pid_cache.get(pid_val)
-        if is_ag is None:
-            is_ag = _get_process_basename_win32(pid_val) == "antigravity.exe"
-            pid_cache[pid_val] = is_ag
-        if not is_ag:
+        if not _is_antigravity_pid(int(pid.value), pid_cache):
             return True
 
         found_any = True
@@ -339,11 +370,13 @@ class FloatingQuotaBadge:
         self._expanded = False
         self._topmost = True
         self._hidden_by_host = False
+        self._menu_open = False
         self._pid_is_ag_cache: Dict[int, bool] = {}
         self._drag_origin: Optional[Tuple[int, int, int, int]] = None
         self._dragged = False
 
         self.root = tk.Tk()
+        self._hide_on_unfocus = tk.BooleanVar(master=self.root, value=True)
         self.root.title("Antigravity Quota Badge")
         self.root.overrideredirect(True)
         self.root.configure(bg=TRANSPARENT_KEY)
@@ -387,7 +420,7 @@ class FloatingQuotaBadge:
         self.trigger_refresh(force_quota=False)
         self.root.after(200, self._poll_queue)
         self.root.after(self.refresh_sec * 1000, self._scheduled_refresh)
-        self.root.after(350, self._sync_antigravity_visibility)
+        self.root.after(150, self._sync_antigravity_visibility)
         if self.follow_antigravity:
             self.root.after(5000, self._check_antigravity_alive)
 
@@ -440,6 +473,12 @@ class FloatingQuotaBadge:
         self.menu.add_command(label="展开 / 收起详情", command=self.toggle_popover)
         self.menu.add_command(label="归位左下角（设置上方）", command=self.reset_to_bottom_left)
         self.menu.add_separator()
+        self.menu.add_checkbutton(
+            label="切换窗口时自动隐藏",
+            variable=self._hide_on_unfocus,
+            selectcolor=ACCENT_BLUE,
+            command=self._sync_antigravity_visibility_once,
+        )
         self.menu.add_command(label="切换总在最前", command=self._toggle_topmost)
         self.menu.add_command(label="退出微件", command=self.quit)
 
@@ -477,9 +516,11 @@ class FloatingQuotaBadge:
             self.toggle_popover()
 
     def _on_right_click(self, event: tk.Event) -> None:
+        self._menu_open = True
         try:
             self.menu.tk_popup(event.x_root, event.y_root)
         finally:
+            self._menu_open = False
             self.menu.grab_release()
 
     def _toggle_topmost(self) -> None:
@@ -921,15 +962,28 @@ class FloatingQuotaBadge:
             except Exception:
                 pass
 
-    def _sync_antigravity_visibility(self) -> None:
-        if self._stop_event.is_set():
+    def _sync_antigravity_visibility_once(self) -> None:
+        """立即执行一次 Antigravity 最小化/焦点联动检查。"""
+        if self._menu_open or self._drag_origin is not None:
             return
         found_any, any_visible = get_antigravity_window_state(self._pid_is_ag_cache)
         if found_any:
-            self._set_host_minimized(not any_visible)
+            if not any_visible:
+                self._set_host_minimized(True)
+            elif self._hide_on_unfocus.get():
+                fg_active = is_antigravity_or_self_foreground(self._pid_is_ag_cache)
+                if fg_active is not None:
+                    self._set_host_minimized(not fg_active)
+            else:
+                self._set_host_minimized(False)
         elif self._hidden_by_host:
             self._set_host_minimized(False)
-        self.root.after(350, self._sync_antigravity_visibility)
+
+    def _sync_antigravity_visibility(self) -> None:
+        if self._stop_event.is_set():
+            return
+        self._sync_antigravity_visibility_once()
+        self.root.after(150, self._sync_antigravity_visibility)
 
     def _check_antigravity_alive(self) -> None:
         if self._stop_event.is_set():
