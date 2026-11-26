@@ -1,0 +1,11 @@
+{
+  "command": "pythonw",
+  "args": [
+    "../../server/floating_badge.py",
+    "--follow-antigravity"
+  ],
+  "restart_policy": "on-failure",
+  "display_name": "Quota Floating Badge",
+  "description": "左下角悬浮额度小图标：零 Token 实时显示 Gemini / Claude & GPT 剩余额度与当前会话上下文。",
+  "has_web_ui": false
+}
